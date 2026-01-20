@@ -1,54 +1,42 @@
-const express = require('express');
-const cors = require('cors');
-const fs = require('fs');
-const path = require('path');
-require('dotenv').config();
+// backend/server.js
+const express = require("express");
+const cors = require("cors");
+const fs = require("fs");
+const path = require("path");
+
+require("dotenv").config();
 
 const app = express();
-const PORT = process.env.PORT || 3000;
-
-// Middleware
-app.use(cors());  // อนุญาต cross-origin จาก frontend
+app.use(cors());
 app.use(express.json());
 
-// สร้างโฟลเดอร์ logs ถ้ายังไม่มี (สำหรับ volume demo)
-const logsDir = path.join(__dirname, 'logs');
-if (!fs.existsSync(logsDir)) {
-  fs.mkdirSync(logsDir);
-}
+const PORT = process.env.PORT || 3000;
 
-const studentService = require('./Service.js');
+const logsDir = path.join(__dirname, "logs");
+if (!fs.existsSync(logsDir)) fs.mkdirSync(logsDir, { recursive: true });
 
+const accessLogPath = path.join(logsDir, "access.log");
 
-// --------------------- Student API (เพิ่มตรงนี้) ---------------------
-app.get('/api/student', (req, res) => {
-  res.json(studentService);
+app.use((req, res, next) => {
+  const line = `[${new Date().toISOString()}] ${req.method} ${req.url}\n`;
+  fs.appendFile(accessLogPath, line, () => {});
+  next();
 });
-// ----------------------------------------------------------------------
 
-// Endpoint demo: Return Git + Docker info และ log request
-app.get('/api/demo', (req, res) => {
-  const logMessage = `Request at ${new Date().toISOString()}: ${req.ip}\n`;
-  fs.appendFileSync(path.join(logsDir, 'access.log'), logMessage);
-
+app.get("/api/demo", (req, res) => {
   res.json({
-    git: {
-      title: 'Advanced Git Workflow',
-      detail: 'ใช้ branch protection บน GitHub, code review ใน PR, และ squash merge เพื่อ history สะอาด'
-    },
-    docker: {
-      title: 'Advanced Docker',
-      detail: 'ใช้ multi-stage build, healthcheck ใน Dockerfile, และ orchestration ด้วย Compose/Swarm'
-    }
+    message: "demo ok",
+    runtime: "node",
+    hint: "use this endpoint for healthcheck",
   });
 });
 
-// Error handling
+// error handling middleware
 app.use((err, req, res, next) => {
-  console.error(err.stack);
-  res.status(500).send('Something broke!');
+  console.error(err);
+  res.status(500).json({ error: "Internal Server Error" });
 });
 
 app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+  console.log(`Backend running on port ${PORT}`);
 });
